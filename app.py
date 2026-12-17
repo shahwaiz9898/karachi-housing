@@ -1,4 +1,4 @@
-"""
+﻿"""
 Take-Home Exercise Starter: Karachi Housing Finder (Streamlit UI)
 =================================================================
 Run: streamlit run week2/day2/04_takehome_karachi_housing/app.py
@@ -53,7 +53,7 @@ except NotImplementedError as todo_err:
     st.warning(f"**Starter TODO:** {todo_err}")
     st.info("Open `week2/day2/04_takehome_karachi_housing/housing_service.py` and follow the `# TODO` hints.")
     with st.expander("Preview Untouched Raw Data (`data/raw/`)", expanded=True):
-        st.dataframe(listings_raw_df, use_container_width=True, hide_index=True)
+        st.dataframe(listings_raw_df, width="stretch", hide_index=True)
     st.stop()
 
 col1, col2, col3, col4 = st.columns(4)
@@ -100,7 +100,7 @@ if active_view == "1. Find Similar Homes (Matcher)":
             target_price_crore=target_price,
             top_n=5,
         )
-        st.dataframe(matches_df, use_container_width=True, hide_index=True)
+        st.dataframe(matches_df, width="stretch", hide_index=True)
     except NotImplementedError as todo_err:
         st.warning(f"**Starter TODO:** {todo_err}")
 
@@ -109,42 +109,88 @@ elif active_view == "2. Neighborhood SQL Explorer":
     min_listings = st.radio("Minimum Listings (`HAVING COUNT(*) >= ?`)", options=[1, 3, 4], index=0, horizontal=True)
     try:
         st.markdown("**Active Neighborhoods (`INNER JOIN + HAVING`):**")
-        st.dataframe(query_area_summary(DB_PATH, min_listings=min_listings), use_container_width=True, hide_index=True)
+        st.dataframe(query_area_summary(DB_PATH, min_listings=min_listings), width="stretch", hide_index=True)
         st.markdown("**Neighborhoods With ZERO Listings (`LEFT JOIN + IS NULL`):**")
-        st.dataframe(query_empty_areas(DB_PATH), use_container_width=True, hide_index=True)
+        st.dataframe(query_empty_areas(DB_PATH), width="stretch", hide_index=True)
     except NotImplementedError as todo_err:
         st.warning(f"**Starter TODO:** {todo_err}")
 
 elif active_view == "3. Honest EDA Charts (Task 4)":
     st.subheader("Karachi Housing Market Charts")
-    st.info("Complete **Task 4** below inside `app.py` to render all 3 honest charts + 'How to read' boxes!")
-
-    # =========================================================================
-    # STUDENT TASK 4 WORKSPACE (Fill in the 3 charts below!)
-    # =========================================================================
     sns.set_theme(style="whitegrid")
+    # Give each neighborhood one fixed color, so it looks the same in every chart.
+    area_names = sorted(listings_df["area_name"].unique())
+    area_palette = dict(zip(area_names, sns.color_palette(n_colors=len(area_names))))
 
-    # TODO (Task 4a): Bar Chart 1 — Median Price (PKR Crore) by Neighborhood (start y-axis at 0!)
-    # Hint:
-    #   median_by_area = listings_df.groupby("area_name", as_index=False)["price_crore"].median().sort_values("price_crore", ascending=False)
-    #   fig, ax = plt.subplots(figsize=(6, 4))
-    #   sns.barplot(data=median_by_area, x="area_name", y="price_crore", hue="area_name", legend=False, ax=ax)
-    #   ax.set_ylim(0, median_by_area["price_crore"].max() * 1.2)
-    #   st.pyplot(fig); plt.close(fig)
-    #   st.info("**How to read:** ...")
+    chart_col1, chart_col2 = st.columns(2)
 
-    # TODO (Task 4b): Bar Chart 2 — Median Price by Bedrooms (2 Bed, 3 Bed, 4 Bed, 5 Bed; start y-axis at 0!)
-    # Hint:
-    #   median_by_bed = listings_df.groupby("bedrooms", as_index=False)["price_crore"].median()
-    #   median_by_bed["bed_label"] = median_by_bed["bedrooms"].astype(str) + " Bed"
+    # Chart 1: Median Price by Neighborhood (median, so one expensive home can't distort the bar).
+    with chart_col1:
+        median_by_area = (
+            listings_df.groupby("area_name", as_index=False)["price_crore"]
+            .median()
+            .sort_values("price_crore", ascending=False)
+        )
+        fig, ax = plt.subplots(figsize=(6, 4))
+        sns.barplot(
+            data=median_by_area, x="area_name", y="price_crore",
+            hue="area_name", palette=area_palette, legend=False, ax=ax,
+        )
+        # Honest chart: y-axis starts at 0, so bar heights compare fairly.
+        ax.set_ylim(0, median_by_area["price_crore"].max() * 1.2)
+        for bars in ax.containers:
+            ax.bar_label(bars, fmt="%.2f Cr", padding=3)
+        ax.set_title("Median Price by Neighborhood")
+        ax.set_xlabel("Neighborhood")
+        ax.set_ylabel("Median Price (PKR Crore)")
+        ax.tick_params(axis="x", rotation=20)
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
+        st.info(
+            "**How to read:** Each bar is one neighborhood. Taller bar = a typical home there costs more. "
+            "The number on top is the median (middle) price, so one very expensive home can't pull it up."
+        )
 
-    # TODO (Task 4c): Scatter Plot 3 — Area (Sq Ft) vs Price (PKR Crore), colored by Neighborhood
-    # Hint:
-    #   fig, ax = plt.subplots(figsize=(10, 4.5))
-    #   sns.scatterplot(data=listings_df, x="sqft", y="price_crore", hue="area_name", s=110, ax=ax)
-    #   ax.legend(title="Neighborhood", loc="upper left")
-    #   st.pyplot(fig); plt.close(fig)
-    #   st.info("**How to read:** Every dot is 1 home. Further right = bigger; higher up = pricier.")
+    # Chart 2: Median Price by Bedrooms.
+    with chart_col2:
+        median_by_bed = listings_df.groupby("bedrooms", as_index=False)["price_crore"].median()
+        median_by_bed["bed_label"] = median_by_bed["bedrooms"].astype(str) + " Bed"
+        fig, ax = plt.subplots(figsize=(6, 4))
+        sns.barplot(data=median_by_bed, x="bed_label", y="price_crore", hue="bed_label", legend=False, ax=ax)
+        ax.set_ylim(0, median_by_bed["price_crore"].max() * 1.2)
+        for bars in ax.containers:
+            ax.bar_label(bars, fmt="%.2f Cr", padding=3)
+        ax.set_title("Median Price by Bedrooms")
+        ax.set_xlabel("Bedrooms")
+        ax.set_ylabel("Median Price (PKR Crore)")
+        fig.tight_layout()
+        st.pyplot(fig)
+        plt.close(fig)
+        st.info(
+            "**How to read:** Each bar is a home size by bedroom count. Going left to right, "
+            "you can see how much the typical price rises with every extra bedroom."
+        )
+
+    # Chart 3: Size vs Price, one dot per home, colored by neighborhood.
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    sns.scatterplot(
+        data=listings_df, x="sqft", y="price_crore",
+        hue="area_name", hue_order=area_names, palette=area_palette, s=110, ax=ax,
+    )
+    ax.set_ylim(0, listings_df["price_crore"].max() * 1.1)
+    ax.legend(title="Neighborhood", loc="upper left")
+    ax.set_title("Area (Sq Ft) vs Price (PKR Crore)")
+    ax.set_xlabel("Area (Sq Ft)")
+    ax.set_ylabel("Price (PKR Crore)")
+    fig.tight_layout()
+    st.pyplot(fig)
+    plt.close(fig)
+    st.info(
+        "**How to read:** Every dot is 1 home. Further right = bigger; higher up = pricier. "
+        "Dots of the same color are in the same neighborhood. A dot higher than others of the same size "
+        "means that neighborhood charges more per square foot."
+    )
 
 else:
     st.subheader("Raw vs Clean ETL Audit")
@@ -154,6 +200,6 @@ else:
         st.success("ETL re-ran cleanly! Row counts remain identical.")
     left_col, right_col = st.columns([2, 1])
     with left_col:
-        st.dataframe(listings_raw_df, use_container_width=True, hide_index=True)
+        st.dataframe(listings_raw_df, width="stretch", hide_index=True)
     with right_col:
         st.json(report)
