@@ -1,0 +1,3 @@
+[theme]
+# Green accent for sliders, radio buttons and primary buttons, to match the page header.
+primaryColor = "#12a06e"

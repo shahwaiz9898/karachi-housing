@@ -1,7 +1,7 @@
-﻿"""
-Take-Home Exercise Starter: Karachi Housing Finder (Streamlit UI)
-=================================================================
-Run: streamlit run week2/day2/04_takehome_karachi_housing/app.py
+"""
+Karachi Housing Finder (Streamlit UI)
+=====================================
+Run: streamlit run app.py
 
 REAL-WORLD PROBLEM STATEMENT:
 - A Karachi property portal receives messy housing listings with inconsistent neighborhood
@@ -14,6 +14,7 @@ Work order:
 2. Complete Task 4 (the 3 honest charts + "How to read" captions) in View 3 below.
 """
 
+from html import escape
 from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -32,12 +33,70 @@ BASE_DIR = Path(__file__).parent
 RAW_DIR = BASE_DIR / "data" / "raw"
 DB_PATH = BASE_DIR / "data" / "cleaned" / "karachi_housing.db"
 
-st.set_page_config(page_title="Karachi Housing Finder (Take-Home)", layout="wide")
-st.title("Karachi Housing Finder — Week 2 Take-Home Exercise")
-st.caption(
-    "Scenario: Clean 23 messy Karachi property listings into SQLite (20 clean homes), "
-    "match homes by Bedrooms + Sq Ft + Budget, and build 3 honest charts with 'How to read' captions."
+st.set_page_config(page_title="Karachi Housing Finder", page_icon="🏠", layout="wide")
+
+# Page styling. Colors use semi-transparent grays so cards look right in both light and dark mode.
+st.markdown(
+    """
+<style>
+.hero {
+    background: linear-gradient(120deg, #0b6e4f 0%, #12a06e 100%);
+    color: #ffffff;
+    padding: 28px 32px;
+    border-radius: 14px;
+    margin-bottom: 18px;
+}
+.hero__eyebrow { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
+.hero__title { font-size: 2.1rem; font-weight: 700; margin: 4px 0 6px; line-height: 1.2; }
+.hero__text { font-size: 1rem; opacity: 0.92; margin: 0; }
+
+.home-card {
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    background: rgba(128, 128, 128, 0.05);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+.home-card__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.home-card__match { background: #12a06e; color: #ffffff; font-size: 0.75rem; font-weight: 600;
+                    padding: 3px 10px; border-radius: 999px; }
+.home-card__match--best { background: #e8a317; }
+.home-card__zone { font-size: 0.75rem; opacity: 0.7; }
+.home-card__price { font-size: 1.5rem; font-weight: 700; color: #12a06e; }
+.home-card__price small { font-size: 0.85rem; font-weight: 600; }
+.home-card__title { font-weight: 600; margin-top: 2px; }
+.home-card__location { font-size: 0.85rem; opacity: 0.75; margin-bottom: 10px; }
+.home-card__specs { display: flex; gap: 14px; font-size: 0.85rem; flex-wrap: wrap; }
+.home-card__bar { height: 6px; background: rgba(128, 128, 128, 0.2); border-radius: 999px; margin: 12px 0 8px; }
+.home-card__bar div { height: 100%; background: #12a06e; border-radius: 999px; }
+.home-card__footer { font-size: 0.8rem; opacity: 0.7; }
+</style>
+""",
+    unsafe_allow_html=True,
 )
+
+
+def listing_card(home: pd.Series, is_best: bool) -> str:
+    """Build the HTML for one property card (escape() stops listing text from breaking the HTML)."""
+    year = "N/A" if pd.isna(home["year_built"]) else str(home["year_built"])
+    match_class = "home-card__match home-card__match--best" if is_best else "home-card__match"
+    match_label = f"⭐ Best match · {home['match_pct']}%" if is_best else f"{home['match_pct']}% match"
+    # No indentation inside the HTML: Markdown treats indented lines as code blocks.
+    return (
+        '<div class="home-card">'
+        f'<div class="home-card__top"><span class="{match_class}">{match_label}</span>'
+        f'<span class="home-card__zone">{escape(home["zone"])} Zone</span></div>'
+        f'<div class="home-card__price">PKR {home["price_crore"]:.2f} <small>Crore</small></div>'
+        f'<div class="home-card__title">{escape(home["title"])}</div>'
+        f'<div class="home-card__location">📍 {escape(home["area_name"])}, Karachi</div>'
+        '<div class="home-card__specs">'
+        f'<span>🛌 {home["bedrooms"]} Beds</span><span>🛁 {home["baths"]} Baths</span>'
+        f'<span>📐 {home["sqft"]:,} sq ft</span></div>'
+        f'<div class="home-card__bar"><div style="width:{home["match_pct"]}%"></div></div>'
+        f'<div class="home-card__footer">PKR {home["price_per_sqft"]:,} / sq ft · Built {year} · {home["listing_id"]}</div>'
+        "</div>"
+    )
+
 
 areas_raw_df = pd.read_csv(RAW_DIR / "areas.csv")
 listings_raw_df = pd.read_csv(RAW_DIR / "listings_raw.csv")
@@ -56,11 +115,26 @@ except NotImplementedError as todo_err:
         st.dataframe(listings_raw_df, width="stretch", hide_index=True)
     st.stop()
 
+st.markdown(
+    '<div class="hero">'
+    '<div class="hero__eyebrow">Karachi · Property Search</div>'
+    '<div class="hero__title">Find your next home in Karachi</div>'
+    f'<p class="hero__text">{report["clean_listings"]} verified listings across '
+    f'{listings_df["area_name"].nunique()} neighborhoods. Pick bedrooms, size and budget '
+    "to see the closest matches.</p>"
+    "</div>",
+    unsafe_allow_html=True,
+)
+
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Raw Listings", report["raw_listings"])
-col2.metric("Duplicates Removed", report["duplicates_removed"])
-col3.metric("Bad / Outlier Prices Dropped", report["negative_prices_dropped"] + report["outlier_prices_dropped"])
-col4.metric("Clean Karachi Homes", report["clean_listings"])
+col1.metric("Raw Listings", report["raw_listings"], border=True)
+col2.metric("Duplicates Removed", report["duplicates_removed"], border=True)
+col3.metric(
+    "Bad / Outlier Prices Dropped",
+    report["negative_prices_dropped"] + report["outlier_prices_dropped"],
+    border=True,
+)
+col4.metric("Clean Karachi Homes", report["clean_listings"], border=True)
 
 st.divider()
 
@@ -77,19 +151,22 @@ active_view = st.radio(
 )
 
 if active_view == "1. Find Similar Homes (Matcher)":
-    st.subheader("Pick Your Ideal Home Specs")
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        target_bedrooms = st.radio("Bedrooms", options=[2, 3, 4, 5], index=1, horizontal=True, key="bed_choice")
-    with c2:
-        target_sqft = st.slider("Area (Sq Ft)", min_value=900, max_value=4500, value=1800, step=100, key="sqft_choice")
-    with c3:
-        target_price = st.slider(
-            "Target Budget (PKR Crore)", min_value=1.0, max_value=12.0, value=3.8, step=0.2, key="price_choice"
-        )
-    with c4:
-        area_options = ["All Areas"] + sorted(listings_df["area_name"].unique().tolist())
-        selected_area = st.selectbox("Area Filter (optional)", area_options, key="area_filter")
+    with st.container(border=True):
+        st.subheader("🔍 Pick Your Ideal Home Specs")
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            target_bedrooms = st.radio("Bedrooms", options=[2, 3, 4, 5], index=1, horizontal=True, key="bed_choice")
+        with c2:
+            target_sqft = st.slider(
+                "Area (Sq Ft)", min_value=900, max_value=4500, value=1800, step=100, key="sqft_choice"
+            )
+        with c3:
+            target_price = st.slider(
+                "Target Budget (PKR Crore)", min_value=1.0, max_value=12.0, value=3.8, step=0.2, key="price_choice"
+            )
+        with c4:
+            area_options = ["All Areas"] + sorted(listings_df["area_name"].unique().tolist())
+            selected_area = st.selectbox("Area Filter (optional)", area_options, key="area_filter")
 
     candidate_df = listings_df if selected_area == "All Areas" else listings_df[listings_df["area_name"] == selected_area]
     try:
@@ -100,7 +177,15 @@ if active_view == "1. Find Similar Homes (Matcher)":
             target_price_crore=target_price,
             top_n=5,
         )
-        st.dataframe(matches_df, width="stretch", hide_index=True)
+        st.markdown(f"#### Top {len(matches_df)} matching homes")
+        # Show the cards in rows of 3.
+        for row_start in range(0, len(matches_df), 3):
+            row = matches_df.iloc[row_start : row_start + 3]
+            for col, (position, home) in zip(st.columns(3), row.iterrows()):
+                col.markdown(listing_card(home, is_best=position == 0), unsafe_allow_html=True)
+
+        with st.expander("View results as a table"):
+            st.dataframe(matches_df, width="stretch", hide_index=True)
     except NotImplementedError as todo_err:
         st.warning(f"**Starter TODO:** {todo_err}")
 

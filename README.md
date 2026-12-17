@@ -65,6 +65,7 @@ The app runs the ETL on startup, which (re)creates `data/cleaned/karachi_housing
 - **Task 3:** `find_similar_homes()` uses min-max scaling + Euclidean distance and returns a 0-100% `match_pct`.
 - **Task 4:** 3 honest charts (y-axis from 0, value labels, one fixed color per neighborhood) with "How to read" captions.
 - **Stretch:** `price_per_sqft` column (PKR per sq ft) in the matcher results.
+- **UI:** property-portal style design: header banner, bordered metric cards, and matcher results shown as listing cards (price, location, beds/baths/size, match % bar) with a "View results as a table" option. Green accent theme in `.streamlit/config.toml`.
 
 ## Optional Stretch Ideas (For Your GitHub Portfolio)
 - ✅ Add a **Price per Sq Ft** derived column (`price_crore * 10_000_000 / sqft`) to the comparison table.
