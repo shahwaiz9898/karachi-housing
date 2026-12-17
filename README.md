@@ -42,17 +42,30 @@
 ---
 
 ## Quick Start & Verification
+Run these from inside this project folder.
+
 ```bash
-# 1. Activate your Week 2 virtual environment
-source week2/.venv/bin/activate
+# 1. Create and activate a virtual environment, then install dependencies
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 
-# 2. Run automated tests (all 3 should turn green once Tasks 1-3 are complete!)
-pytest -v week2/day2/04_takehome_karachi_housing/tests/test_housing.py
+# 2. Run automated tests (all 3 pass)
+pytest -v tests/test_housing.py
 
-# 3. Launch your Streamlit app
-streamlit run week2/day2/04_takehome_karachi_housing/app.py
+# 3. Launch the Streamlit app (http://localhost:8501)
+streamlit run app.py
 ```
 
+The app runs the ETL on startup, which (re)creates `data/cleaned/karachi_housing.db` and `data/cleaned/quality_report.json`. `data/raw/` is never modified.
+
+## What Was Built
+- **Task 1:** `run_housing_etl()` removes the duplicate, normalizes area names, drops the negative price and the IQR outlier (upper limit 11.15 Cr), and keeps the 4 homes with blank `year_built` → 20 clean homes.
+- **Task 2:** `INNER JOIN`, `GROUP BY` + parameterized `HAVING COUNT(...) >= ?`, and `LEFT JOIN ... IS NULL` (returns Bahria Town).
+- **Task 3:** `find_similar_homes()` uses min-max scaling + Euclidean distance and returns a 0-100% `match_pct`.
+- **Task 4:** 3 honest charts (y-axis from 0, value labels, one fixed color per neighborhood) with "How to read" captions.
+- **Stretch:** `price_per_sqft` column (PKR per sq ft) in the matcher results.
+
 ## Optional Stretch Ideas (For Your GitHub Portfolio)
-- Add a **Price per Sq Ft** derived column (`price_crore * 10_000_000 / sqft`) to the comparison table.
+- ✅ Add a **Price per Sq Ft** derived column (`price_crore * 10_000_000 / sqft`) to the comparison table.
 - Reuse this exact cleaned SQLite database next weekend in **Module 3** to train a Linear Regression model predicting Karachi home prices!
